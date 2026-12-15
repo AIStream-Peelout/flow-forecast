@@ -272,7 +272,20 @@ class GaussianLoss(torch.nn.Module):
 
 
 class QuantileLoss(torch.nn.Module):
-    """From https://medium.com/the-artificial-impostor/quantile-regression-part-2-6fdbc26b2629."""
+    """Quantile (pinball) loss over a fixed set of quantiles.
+
+    From https://medium.com/the-artificial-impostor/quantile-regression-part-2-6fdbc26b2629.
+
+    Select it in a training config by name and pass the quantiles through
+    ``criterion_params``, for example::
+
+        "criterion": "QuantileLoss",
+        "criterion_params": {"quantiles": [0.1, 0.5, 0.9]}
+
+    The model must output one prediction per quantile, so its output
+    shape is (batch_size, num_quantiles) for a target of shape
+    (batch_size,).
+    """
 
     def __init__(self, quantiles):
         """

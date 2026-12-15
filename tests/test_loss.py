@@ -1,4 +1,8 @@
-from flood_forecast.custom.custom_opt import MASELoss, MAPELoss, RMSELoss, BertAdam, l1_regularizer, orth_regularizer
+from flood_forecast.custom.custom_opt import (
+    MASELoss, MAPELoss, RMSELoss, BertAdam, QuantileLoss, l1_regularizer, orth_regularizer
+)
+from flood_forecast.pytorch_training import make_crit
+from flood_forecast.transformer_xl.dummy_torch import DummyTorchModel
 from flood_forecast.da_rnn.model import DARNN
 from flood_forecast.custom.dilate_loss import pairwise_distances
 from flood_forecast.training_utils import EarlyStopper
@@ -69,6 +73,50 @@ class TestLossFunctions(unittest.TestCase):
         targ = torch.Tensor([4, 4]).repeat(2, 1)
         r = RMSELoss()
         self.assertEqual(r(pred, targ), 2)
+
+    def test_quantile_loss_median_correct(self):
+        """
+        Test QuantileLoss at the median returns half the absolute error.
+
+        :return: None
+        :rtype: None
+        """
+        q = QuantileLoss([0.5])
+        pred = torch.Tensor([[1.0], [3.0]])
+        targ = torch.Tensor([2.0, 2.0])
+        self.assertAlmostEqual(q(pred, targ).item(), 0.5)
+
+    def test_quantile_loss_multi_quantile_correct(self):
+        """
+        Test QuantileLoss sums the pinball loss across quantiles.
+
+        :return: None
+        :rtype: None
+        """
+        q = QuantileLoss([0.25, 0.75])
+        pred = torch.Tensor([[0.0, 4.0]])
+        targ = torch.Tensor([2.0])
+        self.assertAlmostEqual(q(pred, targ).item(), 1.0)
+
+    def test_quantile_loss_with_model(self):
+        """
+        Integration test: build QuantileLoss from a training config through
+        make_crit and run it on the output of a model.
+
+        DummyTorchModel returns ones of shape (batch_size, forecast_length),
+        so with forecast_length equal to the number of quantiles and a zero
+        target, each quantile contributes 1 - q and the loss is 1.5.
+
+        :return: None
+        :rtype: None
+        """
+        crit = make_crit({"criterion": "QuantileLoss",
+                          "criterion_params": {"quantiles": [0.25, 0.5, 0.75]}})
+        self.assertIsInstance(crit, QuantileLoss)
+        model = DummyTorchModel(3)
+        output = model(torch.rand(4, 6, 3))
+        loss = crit(output, torch.zeros(4))
+        self.assertAlmostEqual(loss.item(), 1.5)
 
     def test_bert_adam(self):
         """
