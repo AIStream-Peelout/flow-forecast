@@ -913,7 +913,7 @@ class VariableSequenceLength(CSVDataLoader):
             pad_dim = self.pad_length - sequence.shape[0]
             return torch.nn.functional.pad(sequence, (0, 0, 0, pad_dim))
         else:
-            return sequence[self.pad_length, :]
+            return sequence[:self.pad_length, :]
 
     def __getitem__(self, idx: int) -> Tuple[torch.Tensor, torch.Tensor]:
         """

@@ -38,6 +38,14 @@ class TestVariableLength(unittest.TestCase):
         self.assertEqual(self.loader.pad_input_data(dat).shape[0], 100)
         self.assertEqual(self.loader.pad_input_data(dat).shape[1], 4)
 
+    def test_padding_keeps_complete_and_truncated_sequences(self) -> None:
+        self.loader.pad_length = 3
+        data = torch.arange(8).reshape(4, 2)
+        for rows in (3, 4):
+            with self.subTest(rows=rows):
+                result = self.loader.pad_input_data(data[:rows])
+                self.assertTrue(torch.equal(result, data[:3]))
+
     def test_get_item_classification(self) -> None:
         """
         Test the get_item_classification method for retrieving data by index.
